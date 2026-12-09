@@ -1,0 +1,23 @@
+{
+  "name": "Pet Care",
+  "short_name": "Pet Care",
+  "description": "Vaccines, deworming, vet visits, weight and food stock for each pet, with reminders before anything is due.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f7f3f7",
+  "theme_color": "#9d2789",
+  "categories": ["lifestyle", "health", "utilities"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/favicon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ],
+  "shortcuts": [
+    { "name": "What's due", "url": "./#due", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Food stock", "url": "./#food", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
+  ]
+}

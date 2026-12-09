@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Pet Care</title>
+  <meta name="description" content="Vaccines, deworming, vet visits, weight and food stock for each of your pets, with reminders before anything is due. Stored on your device.">
+  <meta name="theme-color" content="#f7f3f7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#151016" media="(prefers-color-scheme: dark)">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="icons/icon-192.png" type="image/png" sizes="192x192">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Pet Care">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <script>
+    try { var t = localStorage.getItem('pet-care-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
+  </script>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f7f3f7; --surface: #ffffff; --surface-2: #f1eaf0; --border: #e5dbe4; --border-strong: #cfc0cd;
+      --text: #1f1320; --muted: #5d4c5c; --faint: #8a7889;
+      --accent: #9d2789; --accent-strong: #7e1d6e; --accent-ink: #ffffff; --accent-soft: rgba(157, 39, 137, 0.1);
+      --ok: #047857; --ok-soft: rgba(5, 150, 105, 0.1);
+      --warn: #b45309; --warn-soft: rgba(217, 119, 6, 0.12);
+      --danger: #b91c1c; --danger-soft: rgba(220, 38, 38, 0.09);
+      --shadow: 0 1px 2px rgba(31, 19, 32, 0.05), 0 1px 3px rgba(31, 19, 32, 0.06);
+      --shadow-lg: 0 14px 40px rgba(31, 19, 32, 0.2);
+      --radius: 16px;
+      --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --tabbar-h: 64px;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        color-scheme: dark;
+        --bg: #151016; --surface: #1e1720; --surface-2: #281f2a; --border: #362b38; --border-strong: #4a3c4c;
+        --text: #f1e9f0; --muted: #bba9b9; --faint: #8a7789;
+        --accent: #e17bd0; --accent-strong: #f0a6e2; --accent-ink: #36082e; --accent-soft: rgba(225, 123, 208, 0.14);
+        --ok: #34d399; --ok-soft: rgba(52, 211, 153, 0.12);
+        --warn: #fbbf24; --warn-soft: rgba(251, 191, 36, 0.12);
+        --danger: #f87171; --danger-soft: rgba(248, 113, 113, 0.12);
+        --shadow: 0 1px 2px rgba(0, 0, 0, 0.45); --shadow-lg: 0 16px 44px rgba(0, 0, 0, 0.6);
+      }
+    }
+    :root[data-theme="dark"] {
+      color-scheme: dark;
+      --bg: #151016; --surface: #1e1720; --surface-2: #281f2a; --border: #362b38; --border-strong: #4a3c4c;
+      --text: #f1e9f0; --muted: #bba9b9; --faint: #8a7789;
+      --accent: #e17bd0; --accent-strong: #f0a6e2; --accent-ink: #36082e; --accent-soft: rgba(225, 123, 208, 0.14);
+      --ok: #34d399; --ok-soft: rgba(52, 211, 153, 0.12);
+      --warn: #fbbf24; --warn-soft: rgba(251, 191, 36, 0.12);
+      --danger: #f87171; --danger-soft: rgba(248, 113, 113, 0.12);
+      --shadow: 0 1px 2px rgba(0, 0, 0, 0.45); --shadow-lg: 0 16px 44px rgba(0, 0, 0, 0.6);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.45 var(--sans); font-variant-numeric: tabular-nums; min-height: 100vh; min-height: 100dvh; overflow-x: hidden; }
+    button, input, select, textarea { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+    a { color: var(--accent-strong); }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    [hidden] { display: none !important; }
+    body:has(dialog[open]) { overflow: hidden; }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+    svg.i { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+    .wrap { max-width: 880px; margin: 0 auto; padding: max(14px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) calc(var(--tabbar-h) + 96px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
+
+    /* Header */
+    header.top { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; min-height: 44px; }
+    .brand { display: flex; align-items: center; gap: 11px; min-width: 0; flex: 1; }
+    .brand img { width: 36px; height: 36px; border-radius: 10px; flex: none; }
+    .brand h1 { font-size: 19px; line-height: 1.2; margin: 0; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .brand p { margin: 1px 0 0; color: var(--muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .brand > div { min-width: 0; }
+    .icon-btn { display: inline-grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; flex: none; border: 1px solid var(--border); background: var(--surface); color: var(--muted); box-shadow: var(--shadow); text-decoration: none; }
+    .icon-btn:hover { color: var(--text); border-color: var(--border-strong); }
+    .icon-btn.plain { border-color: transparent; background: transparent; box-shadow: none; }
+    .hub-link { text-decoration: none; }
+    .hub-link span { display: none; }
+    [data-tuna-sync] { display: contents; }
+    .top-tabs { display: none; gap: 4px; padding: 4px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; }
+    .top-tabs button { border: 0; background: transparent; padding: 7px 13px; border-radius: 9px; color: var(--muted); font-weight: 600; font-size: 14px; }
+    .top-tabs button[aria-current="page"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+    @media (max-width: 400px) { .brand img { display: none; } .brand p { display: none; } }
+
+    /* Tab bar + FAB */
+    .tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: grid; grid-template-columns: repeat(4, 1fr); padding: 6px max(4px, env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(4px, env(safe-area-inset-left)); background: color-mix(in srgb, var(--surface) 88%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-top: 1px solid var(--border); }
+    .tabbar button { border: 0; background: transparent; display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; min-height: 52px; justify-content: center; color: var(--faint); font-size: 11.5px; font-weight: 600; border-radius: 12px; position: relative; }
+    .tabbar button[aria-current="page"] { color: var(--accent-strong); }
+    .tabbar button svg.i { width: 23px; height: 23px; }
+    .tab-count { position: absolute; top: 4px; left: calc(50% + 6px); min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px; background: var(--danger); color: #fff; font-size: 11px; line-height: 18px; font-weight: 700; }
+    .fab { position: fixed; z-index: 21; right: max(18px, env(safe-area-inset-right)); bottom: calc(var(--tabbar-h) + 16px + env(safe-area-inset-bottom)); height: 56px; min-width: 56px; padding: 0 18px 0 16px; border-radius: 18px; border: 0; background: var(--accent); color: var(--accent-ink); display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-shadow: var(--shadow-lg); font-weight: 700; font-size: 15px; }
+    .fab svg.i { width: 24px; height: 24px; stroke-width: 2.4; }
+
+    /* Cards, buttons, fields */
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
+    .card-pad { padding: 16px; }
+    .stack > * + * { margin-top: 14px; }
+    .card-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 12px; min-height: 28px; }
+    .card-h h2, .card-h h3 { font-size: 16px; margin: 0; }
+    .hint { color: var(--muted); font-size: 13.5px; }
+    .hint.small { font-size: 12.5px; color: var(--faint); }
+    p.hint { margin: 0 0 12px; }
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 0 15px; border-radius: 12px; border: 1px solid var(--border-strong); background: var(--surface); font-weight: 600; font-size: 15px; white-space: nowrap; text-decoration: none; color: var(--text); }
+    .btn:hover { background: var(--surface-2); }
+    .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+    .btn.primary:hover { filter: brightness(1.08); background: var(--accent); }
+    .btn.danger { color: var(--danger); }
+    .btn.danger:hover { background: var(--danger-soft); }
+    .btn.small { min-height: 38px; padding: 0 12px; font-size: 14px; border-radius: 10px; }
+    .btn.ghost { border-color: transparent; background: transparent; }
+    .btn svg.i { width: 18px; height: 18px; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .btn-row.grow > .btn { flex: 1 1 140px; }
+    .field { width: 100%; min-height: 46px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--border-strong); background: var(--surface); outline: none; min-width: 0; font-size: 16px; }
+    textarea.field { padding: 10px 12px; min-height: 76px; resize: vertical; line-height: 1.4; }
+    .field:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+    .field::placeholder { color: var(--faint); }
+    select.field { appearance: none; -webkit-appearance: none; padding-right: 34px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%238a7889' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 13px center; }
+    input[type="date"].field { display: block; -webkit-appearance: none; appearance: none; line-height: 44px; }
+    input[type="date"].field::-webkit-date-and-time-value { text-align: left; }
+    .label { display: block; font-size: 13.5px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
+    .label .opt { font-weight: 500; color: var(--faint); }
+    .fgroup + .fgroup, .dlg-body > :not(.fgroup) + .fgroup { margin-top: 14px; }
+    .frow { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .frow > .fgroup { margin-top: 0 !important; }
+    .unit-wrap { position: relative; }
+    .unit-wrap .field { padding-right: 46px; }
+    .unit-wrap .u { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--faint); font-size: 14px; font-weight: 600; pointer-events: none; }
+    .fhint { color: var(--faint); font-size: 12.5px; margin-top: 5px; }
+    .ferr { color: var(--danger); font-size: 13px; margin-top: 5px; }
+    .field[aria-invalid="true"] { border-color: var(--danger); }
+    .switch { display: flex; align-items: center; gap: 12px; min-height: 48px; cursor: pointer; }
+    .switch input { appearance: none; -webkit-appearance: none; width: 50px; height: 30px; border-radius: 99px; background: var(--border-strong); position: relative; flex: none; margin: 0; transition: background .15s; cursor: pointer; }
+    .switch input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: transform .15s; }
+    .switch input:checked { background: var(--accent); }
+    .switch input:checked::after { transform: translateX(20px); }
+    .switch .txt { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+    .switch .txt small { color: var(--faint); font-size: 12.5px; }
+    .seg { display: flex; padding: 3px; gap: 3px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--border); max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+    .seg button { border: 0; background: transparent; min-height: 38px; padding: 0 8px; border-radius: 9px; font-size: 14px; font-weight: 600; color: var(--muted); white-space: nowrap; flex: 1; }
+    .seg button[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+
+    /* Summary + chips */
+    .summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: hidden; }
+    .sum { padding: 12px 14px; min-width: 0; }
+    .sum + .sum { border-left: 1px solid var(--border); }
+    .sum b { display: block; font-size: 24px; line-height: 1.15; letter-spacing: -0.02em; }
+    .sum span { font-size: 12.5px; color: var(--muted); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+    .sum.overdue b { color: var(--danger); }
+    .sum.week b { color: var(--warn); }
+    .sum.zero b { color: var(--faint); }
+    .filters { display: flex; gap: 8px; align-items: center; margin: 14px -16px 4px; padding: 2px 16px 4px; overflow-x: auto; scrollbar-width: none; }
+    .filters::-webkit-scrollbar { display: none; }
+    .chip { display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 0 13px; border-radius: 99px; flex: none; border: 1px solid var(--border); background: var(--surface); color: var(--muted); font-weight: 600; font-size: 14px; white-space: nowrap; }
+    .chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+
+    /* Due list */
+    .section-h { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 22px 2px 8px; }
+    .section-h h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; margin: 0; color: var(--muted); }
+    .section-h.overdue h2 { color: var(--danger); }
+    .section-h.week h2 { color: var(--warn); }
+    .section-h span { font-size: 13px; color: var(--faint); font-weight: 600; }
+    .tasks { list-style: none; margin: 0; padding: 4px 0; }
+    .tasks > li + li { border-top: 1px solid var(--border); }
+    .task { display: flex; align-items: center; gap: 4px; padding: 0 8px 0 6px; }
+    .check-btn { width: 48px; height: 48px; flex: none; border: 0; background: transparent; padding: 0; border-radius: 50%; display: grid; place-items: center; color: var(--faint); }
+    .check-btn span { width: 30px; height: 30px; border-radius: 50%; border: 2.5px solid var(--border-strong); display: grid; place-items: center; }
+    .check-btn svg.i { width: 16px; height: 16px; stroke-width: 3; opacity: 0; }
+    .check-btn:hover span { border-color: var(--accent); }
+    .check-btn:hover svg.i { opacity: .5; }
+    .b-overdue .check-btn span { border-color: var(--danger); }
+    .b-week .check-btn span { border-color: var(--warn); }
+    .check-btn.info span { border-style: dashed; }
+    .task-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; border: 0; background: transparent; text-align: left; padding: 10px 8px; border-radius: 12px; min-height: 64px; }
+    .task-main:hover { background: var(--surface-2); }
+    .task-text { flex: 1; min-width: 0; }
+    .task-text .nm { font-weight: 600; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.3; overflow-wrap: anywhere; }
+    .task-text .meta { font-size: 13px; color: var(--muted); display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+    .when { text-align: right; flex: none; font-size: 12.5px; font-weight: 700; color: var(--muted); max-width: 36%; }
+    .when small { display: block; font-weight: 500; font-size: 12px; color: var(--faint); white-space: nowrap; }
+    .b-overdue .when { color: var(--danger); }
+    .b-week .when { color: var(--warn); }
+    .b-soon .when { color: var(--accent-strong); }
+    .pill { display: inline-block; font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: 99px; white-space: nowrap; }
+    .pill.overdue { background: var(--danger-soft); color: var(--danger); }
+    .pill.week { background: var(--warn-soft); color: var(--warn); }
+    .pill.soon { background: var(--accent-soft); color: var(--accent-strong); }
+    .pill.later, .pill.ok { background: var(--ok-soft); color: var(--ok); }
+    .pill.muted { background: var(--surface-2); color: var(--muted); }
+
+    /* Avatars, pets */
+    .av { width: 44px; height: 44px; border-radius: 50%; flex: none; background: var(--accent-soft); color: var(--accent-strong); display: grid; place-items: center; overflow: hidden; font-weight: 700; }
+    .av img { width: 100%; height: 100%; object-fit: cover; }
+    .av.sm { width: 26px; height: 26px; font-size: 12px; }
+    .av.lg { width: 84px; height: 84px; font-size: 30px; }
+    .av svg.i { width: 55%; height: 55%; }
+    .pets { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
+    .pet-card { display: flex; gap: 14px; align-items: center; padding: 14px; text-align: left; width: 100%; color: inherit; font: inherit; cursor: pointer; }
+    .pet-card .av { width: 60px; height: 60px; font-size: 22px; }
+    .pet-card .t { flex: 1; min-width: 0; }
+    .pet-card .t b { display: block; font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .pet-card .t span { display: block; color: var(--muted); font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .pet-card .t .pill { margin-top: 5px; }
+    .pet-head { display: flex; gap: 14px; align-items: center; margin-bottom: 14px; }
+    .pet-head .t { min-width: 0; }
+    .pet-head h3 { margin: 0; font-size: 21px; overflow-wrap: anywhere; }
+    .pet-head p { margin: 2px 0 0; color: var(--muted); font-size: 14px; }
+    .facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; margin: 0 0 14px; }
+    .facts div { min-width: 0; }
+    .facts .wide { grid-column: 1 / -1; }
+    .facts dt { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--faint); }
+    .facts dd { margin: 1px 0 0; font-weight: 600; overflow-wrap: anywhere; }
+    .notes { white-space: pre-wrap; font-size: 14.5px; background: var(--surface-2); border-radius: 12px; padding: 10px 12px; margin: 0 0 14px; overflow-wrap: anywhere; }
+    .sub-h { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 20px 0 8px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .rows { list-style: none; margin: 0; padding: 0; }
+    .rows > li + li { border-top: 1px solid var(--border); }
+    .row { display: flex; align-items: center; gap: 12px; padding: 9px 4px; min-height: 58px; width: 100%; border: 0; background: transparent; text-align: left; border-radius: 10px; }
+    button.row:hover { background: var(--surface-2); }
+    .row .dt { width: 50px; flex: none; text-align: center; border-radius: 10px; background: var(--surface-2); padding: 5px 0 4px; line-height: 1.05; }
+    .row .dt b { display: block; font-size: 16px; }
+    .row .dt span { font-size: 11px; letter-spacing: .02em; color: var(--muted); font-weight: 600; }
+    .row-main { flex: 1; min-width: 0; }
+    .row-main .nm { font-weight: 600; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .row-main .meta { font-size: 13px; color: var(--muted); display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .row-right { text-align: right; flex: none; font-weight: 600; white-space: nowrap; font-size: 14px; }
+    .tag { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--accent-strong); }
+    .chart { width: 100%; height: auto; display: block; }
+    .chart .grid { stroke: var(--border); stroke-width: 1; }
+    .chart .tick { fill: var(--faint); font-size: 10px; font-family: var(--sans); }
+    .chart .line { fill: none; stroke: var(--accent); stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; }
+    .chart .dot { fill: var(--surface); stroke: var(--accent); stroke-width: 2; }
+    .thumbs { display: flex; gap: 8px; flex-wrap: wrap; }
+    .thumb { width: 72px; height: 72px; border-radius: 10px; overflow: hidden; border: 1px solid var(--border); background: var(--surface-2); padding: 0; position: relative; flex: none; }
+    .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .thumb .rm { position: absolute; top: 2px; right: 2px; width: 26px; height: 26px; border-radius: 50%; border: 0; background: rgba(0,0,0,.6); color: #fff; display: grid; place-items: center; padding: 0; }
+    .thumb .rm svg.i { width: 14px; height: 14px; }
+    .add-photo { display: inline-flex; align-items: center; justify-content: center; width: 72px; height: 72px; border-radius: 10px; border: 1.5px dashed var(--border-strong); color: var(--muted); cursor: pointer; }
+    .add-photo input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+    .add-photo:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+    /* Food */
+    .food-card { padding: 14px 16px; }
+    .food-top { display: flex; gap: 10px; align-items: flex-start; }
+    .food-top .t { flex: 1; min-width: 0; }
+    .food-top b { display: block; font-size: 16.5px; overflow-wrap: anywhere; }
+    .food-top span { color: var(--muted); font-size: 13.5px; }
+    .bar { height: 8px; border-radius: 99px; background: var(--surface-2); overflow: hidden; margin: 12px 0 8px; }
+    .bar span { display: block; height: 100%; background: var(--accent); border-radius: 99px; }
+    .bar.low span { background: var(--warn); }
+    .bar.out span { background: var(--danger); }
+    .food-meta { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 13.5px; color: var(--muted); }
+    .food-meta b { color: var(--text); }
+    .feed-row { display: grid; grid-template-columns: minmax(0, 1fr) 120px; gap: 10px; align-items: center; padding: 4px 0; }
+    .feed-row label { display: flex; align-items: center; gap: 8px; min-width: 0; font-weight: 600; }
+    .feed-row label span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    /* Empty, banners, settings */
+    .empty { text-align: center; padding: 28px 20px 24px; }
+    .empty .art { width: 76px; height: 76px; border-radius: 24px; background: var(--accent-soft); color: var(--accent-strong); display: grid; place-items: center; margin: 0 auto 14px; }
+    .empty .art svg.i { width: 40px; height: 40px; stroke-width: 1.7; }
+    .empty h2 { margin: 0 0 6px; font-size: 20px; letter-spacing: -0.01em; }
+    .empty p { margin: 0 auto 18px; color: var(--muted); max-width: 400px; }
+    .empty .btn-row { justify-content: center; }
+    .allclear { padding: 18px 16px; display: flex; gap: 12px; align-items: center; }
+    .allclear .badge { width: 40px; height: 40px; border-radius: 12px; background: var(--ok-soft); color: var(--ok); display: grid; place-items: center; flex: none; }
+    .banner { display: flex; gap: 12px; align-items: center; padding: 12px 12px 12px 14px; margin-bottom: 14px; background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent); border-radius: 14px; font-size: 14px; }
+    .banner .txt { flex: 1; min-width: 0; }
+    .set-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; min-height: 52px; }
+    .set-row + .set-row { border-top: 1px solid var(--border); }
+    .set-row .nm { flex: 1; min-width: 0; font-weight: 600; }
+    .set-row .nm small { display: block; font-weight: 500; color: var(--faint); font-size: 12.5px; }
+    .disclaimer { font-size: 12.5px; color: var(--warn); background: var(--warn-soft); border-radius: 10px; padding: 8px 10px; margin: 8px 0 0; }
+    .prose { font-size: 14.5px; }
+    .prose h3 { font-size: 15px; margin: 18px 0 6px; }
+    .prose h3:first-child { margin-top: 0; }
+    .prose p, .prose ul { margin: 0 0 10px; }
+    .prose ul { padding-left: 20px; }
+    .prose li + li { margin-top: 4px; }
+
+    /* Dialogs (bottom sheet on phones) */
+    dialog { border: 0; padding: 0; margin: auto auto 0; width: 100%; max-width: 100%; height: auto; max-height: calc(100% - 24px); border-radius: 22px 22px 0 0; background: var(--surface); color: var(--text); box-shadow: var(--shadow-lg); overflow: hidden; }
+    dialog::backdrop { background: rgba(14, 6, 14, 0.55); }
+    dialog[open] { display: flex; flex-direction: column; }
+    dialog > form { display: contents; }
+    .dlg-head { display: flex; align-items: center; gap: 10px; padding: 12px 10px 10px 18px; border-bottom: 1px solid var(--border); }
+    .dlg-head h2 { flex: 1; margin: 0; font-size: 18px; letter-spacing: -0.01em; min-width: 0; overflow-wrap: anywhere; }
+    .dlg-head .sub { display: block; font-size: 13px; color: var(--muted); font-weight: 500; margin-top: 1px; }
+    .dlg-body { padding: 16px 18px; overflow-y: auto; flex: 1; overscroll-behavior: contain; }
+    .dlg-foot { display: flex; gap: 8px; padding: 12px 18px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--border); flex-wrap: wrap; }
+    .dlg-foot .spacer { flex: 1; }
+    .dlg-foot .btn.primary { flex: 1 1 140px; }
+    dialog.tall { height: calc(100% - 24px); }
+    dialog.small { height: auto; max-width: min(440px, calc(100% - 32px)); margin: auto; border-radius: 18px; }
+    dialog.small .dlg-foot { justify-content: flex-end; }
+    dialog.small .dlg-foot .btn.primary { flex: 0 1 auto; }
+    dialog.photo { background: #000; max-width: 100%; height: 100%; max-height: 100%; margin: 0; border-radius: 0; }
+    dialog.photo img { flex: 1; min-height: 0; object-fit: contain; width: 100%; }
+    dialog.photo .icon-btn { position: absolute; top: max(12px, env(safe-area-inset-top)); right: 12px; }
+    .act-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; margin-top: 10px; }
+    .act-grid .btn { width: 100%; }
+
+    .toast { position: fixed; z-index: 100; left: 50%; transform: translateX(-50%); bottom: calc(var(--tabbar-h) + 16px + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 16px; width: max-content; max-width: calc(100% - 32px); background: var(--text); color: var(--bg); border-radius: 14px; box-shadow: var(--shadow-lg); font-size: 14.5px; }
+    dialog .toast { bottom: calc(80px + env(safe-area-inset-bottom)); }
+    .toast button { border: 0; background: transparent; color: #f5b8ea; font-weight: 700; min-height: 40px; padding: 0 12px; border-radius: 8px; }
+    @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .toast button { color: #7e1d6e; } }
+    :root[data-theme="dark"] .toast button { color: #7e1d6e; }
+
+    @media (min-width: 640px) { .pets { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (min-width: 900px) {
+      :root { --tabbar-h: 0px; }
+      .wrap { padding-top: 24px; padding-bottom: 110px; }
+      .tabbar { display: none; }
+      .fab { bottom: 28px; right: max(28px, calc((100vw - 880px) / 2 - 90px)); }
+      .top-tabs { display: inline-flex; }
+      .hub-link { display: inline-flex; width: auto; padding: 0 14px 0 12px; gap: 8px; font-weight: 600; font-size: 14px; color: var(--text); }
+      .hub-link span { display: inline; }
+      .brand { flex: 0 1 auto; margin-right: auto; }
+      .filters { margin: 14px 0 4px; padding: 2px 0 4px; flex-wrap: wrap; }
+      dialog { height: auto; max-height: min(880px, calc(100% - 48px)); max-width: 600px; margin: auto; border-radius: 20px; }
+      dialog.tall { height: min(880px, calc(100% - 48px)); }
+      .toast { bottom: 24px; }
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      dialog[open] { animation: up .2s ease-out; }
+      @keyframes up { from { transform: translateY(24px); opacity: .6; } }
+    }
+  </style>
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+    <symbol id="i-paw" viewBox="0 0 24 24"><path d="M12 12c-3 0-5.5 2.6-5.5 5 0 1.7 1.3 2.8 3 2.8 1 0 1.6-.5 2.5-.5s1.5.5 2.5.5c1.7 0 3-1.1 3-2.8 0-2.4-2.5-5-5.5-5z"/><circle cx="5.5" cy="10" r="1.8"/><circle cx="9.5" cy="5.8" r="1.8"/><circle cx="14.5" cy="5.8" r="1.8"/><circle cx="18.5" cy="10" r="1.8"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.5 14.1A8.5 8.5 0 1 1 9.9 3.5a6.6 6.6 0 0 0 10.6 10.6z"/></symbol>
+    <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
+    <symbol id="i-bowl" viewBox="0 0 24 24"><path d="M3 11h18a9 9 0 0 1-18 0z"/><path d="M8 7c0-1.5 1-2 1-3.5M12 7c0-1.5 1-2 1-3.5M16 7c0-1.5 1-2 1-3.5"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></symbol>
+    <symbol id="i-scale" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 9a5 5 0 0 1 8 0"/><path d="m12 11 1.5-2.5"/></symbol>
+    <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15V4M7 9l5-5 5 5M5 20h14"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></symbol>
+    <symbol id="i-bag" viewBox="0 0 24 24"><path d="M6 3h12l-1 4 2 14H5L7 7z"/><path d="M7 7h10"/><path d="M10 13h4"/></symbol>
+  </svg>
+
+  <div class="wrap">
+    <header class="top">
+      <div class="brand">
+        <img src="icons/favicon.svg" alt="" width="36" height="36">
+        <div>
+          <h1>Pet Care</h1>
+          <p>Stored on this device</p>
+        </div>
+      </div>
+      <nav class="top-tabs" aria-label="Sections">
+        <button type="button" data-tab="due">Due</button>
+        <button type="button" data-tab="pets">Pets</button>
+        <button type="button" data-tab="food">Food</button>
+        <button type="button" data-tab="more">More</button>
+      </nav>
+      <span data-tuna-sync></span>
+      <a class="icon-btn hub-link" href="https://afonsobranco.github.io/" title="All tools" aria-label="All tools"><svg class="i" aria-hidden="true"><use href="#i-grid"/></svg><span>All tools</span></a>
+      <button type="button" class="icon-btn" id="theme-btn" aria-label="Switch to dark mode" title="Switch theme"><svg class="i" aria-hidden="true"><use href="#i-moon"/></svg></button>
+    </header>
+
+    <main>
+      <section id="view-due" aria-labelledby="due-h"><h2 id="due-h" class="sr-only">Due</h2><div id="due-body"></div></section>
+      <section id="view-pets" aria-labelledby="pets-h" hidden><h2 id="pets-h" class="sr-only">Pets</h2><div id="pets-body"></div></section>
+      <section id="view-food" aria-labelledby="food-h" hidden><h2 id="food-h" class="sr-only">Food</h2><div id="food-body"></div></section>
+      <section id="view-more" aria-labelledby="more-h" hidden>
+        <h2 id="more-h" class="sr-only">More</h2>
+        <div class="stack">
+          <div class="card card-pad">
+            <div class="card-h"><h3>Reminders</h3></div>
+            <p class="hint">Download a calendar file with every upcoming date (vaccines, deworming, medication ends, food to buy). Each event alerts at 09:00 three days before and on the day. Calendars don't update by themselves: export again after changes. Events are replaced, not duplicated.</p>
+            <div class="frow">
+              <div class="fgroup"><label class="label" for="ics-pet">For</label><select id="ics-pet" class="field"></select></div>
+              <div class="fgroup"><span class="label" aria-hidden="true">&nbsp;</span><button type="button" class="btn primary" id="ics-btn" style="width:100%"><svg class="i" aria-hidden="true"><use href="#i-cal"/></svg>Export .ics</button></div>
+            </div>
+            <label class="switch" style="margin-top:10px"><span class="txt"><span>Notify when something is overdue</span><small id="notify-hint">A notification when you open the app, at most once a day.</small></span><input type="checkbox" id="notify-toggle" role="switch"></label>
+          </div>
+          <div class="card card-pad">
+            <div class="card-h"><h3>Backup</h3></div>
+            <p class="hint" id="backup-hint">A JSON file with every pet, record, weight, food and photo.</p>
+            <div class="btn-row grow">
+              <button type="button" class="btn" id="export-btn"><svg class="i" aria-hidden="true"><use href="#i-download"/></svg>Export backup</button>
+              <label class="btn" for="import-file"><svg class="i" aria-hidden="true"><use href="#i-upload"/></svg>Import backup</label>
+              <input type="file" id="import-file" accept="application/json,.json" class="sr-only">
+            </div>
+          </div>
+          <div class="card card-pad">
+            <div class="card-h"><h3>About</h3></div>
+            <p class="hint">Everything stays on this device unless you turn on Google Drive sync from the chip at the top. Intervals in the presets are general information, not veterinary advice.</p>
+            <div class="btn-row"><button type="button" class="btn" id="info-btn"><svg class="i" aria-hidden="true"><use href="#i-info"/></svg>Vaccines and rules in Portugal</button></div>
+            <p class="hint small" id="storage-hint" style="margin:12px 0 0"></p>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <nav class="tabbar" aria-label="Sections">
+    <button type="button" data-tab="due"><svg class="i" aria-hidden="true"><use href="#i-cal"/></svg>Due<span class="tab-count" id="due-count" hidden></span></button>
+    <button type="button" data-tab="pets"><svg class="i" aria-hidden="true"><use href="#i-paw"/></svg>Pets</button>
+    <button type="button" data-tab="food"><svg class="i" aria-hidden="true"><use href="#i-bowl"/></svg>Food</button>
+    <button type="button" data-tab="more"><svg class="i" aria-hidden="true"><use href="#i-more"/></svg>More</button>
+  </nav>
+  <button type="button" class="fab" id="fab"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg><span id="fab-lbl">Add</span></button>
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden><span id="toast-msg"></span><button type="button" id="toast-btn" hidden>Undo</button></div>
+
+  <!-- Pet editor -->
+  <dialog id="pet-dlg" class="tall" aria-labelledby="pet-dlg-h">
+    <form method="dialog" id="pet-form" novalidate>
+      <div class="dlg-head"><h2 id="pet-dlg-h">Add a pet</h2><button type="button" class="icon-btn plain" data-close aria-label="Close"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+      <div class="dlg-body">
+        <div class="pet-head">
+          <div class="av lg" id="pe-av"><svg class="i" aria-hidden="true"><use href="#i-paw"/></svg></div>
+          <div class="btn-row">
+            <label class="btn small" for="pe-photo"><svg class="i" aria-hidden="true"><use href="#i-camera"/></svg>Photo</label>
+            <input type="file" id="pe-photo" accept="image/*" class="sr-only">
+            <button type="button" class="btn small ghost" id="pe-photo-rm" hidden>Remove</button>
+          </div>
+        </div>
+        <div class="fgroup"><label class="label" for="pe-name">Name</label><input id="pe-name" class="field" autocomplete="off" maxlength="60" required><div class="ferr" id="pe-name-err" hidden>Give your pet a name.</div></div>
+        <div class="frow fgroup">
+          <div class="fgroup"><label class="label" for="pe-species">Species</label><select id="pe-species" class="field"><option value="dog">Dog</option><option value="cat">Cat</option><option value="rabbit">Rabbit</option><option value="bird">Bird</option><option value="other">Other</option></select></div>
+          <div class="fgroup"><label class="label" for="pe-breed">Breed <span class="opt">(optional)</span></label><input id="pe-breed" class="field" autocomplete="off" maxlength="60"></div>
+        </div>
+        <div class="frow fgroup">
+          <div class="fgroup"><label class="label" for="pe-sex">Sex</label><select id="pe-sex" class="field"><option value="">–</option><option value="f">Female</option><option value="m">Male</option></select></div>
+          <div class="fgroup"><label class="label" for="pe-birth">Birth date</label><input type="date" id="pe-birth" class="field"></div>
+        </div>
+        <label class="switch fgroup"><span class="txt"><span>Neutered / spayed</span></span><input type="checkbox" id="pe-neutered" role="switch"></label>
+        <div class="fgroup"><label class="label" for="pe-chip">Microchip number <span class="opt">(15 digits)</span></label><input id="pe-chip" class="field" inputmode="numeric" autocomplete="off" maxlength="20"></div>
+        <div class="frow fgroup">
+          <div class="fgroup"><label class="label" for="pe-insurer">Insurer</label><input id="pe-insurer" class="field" autocomplete="off" maxlength="60"></div>
+          <div class="fgroup"><label class="label" for="pe-policy">Policy no.</label><input id="pe-policy" class="field" autocomplete="off" maxlength="60"></div>
+        </div>
+        <div class="fgroup"><label class="label" for="pe-vet">Vet clinic</label><input id="pe-vet" class="field" autocomplete="off" maxlength="80"></div>
+        <div class="frow fgroup">
+          <div class="fgroup"><label class="label" for="pe-vetphone">Clinic phone</label><input id="pe-vetphone" class="field" type="tel" autocomplete="off" maxlength="30"></div>
+          <div class="fgroup"><label class="label" for="pe-vetaddr">Clinic address</label><input id="pe-vetaddr" class="field" autocomplete="off" maxlength="160"></div>
+        </div>
+        <div class="fgroup"><label class="label" for="pe-notes">Notes <span class="opt">(allergies, food, temperament…)</span></label><textarea id="pe-notes" class="field" maxlength="2000"></textarea></div>
+      </div>
+      <div class="dlg-foot"><button type="button" class="btn danger" id="pe-del" hidden>Delete</button><span class="spacer"></span><button type="button" class="btn" data-close>Cancel</button><button type="submit" class="btn primary" id="pe-save">Save</button></div>
+    </form>
+  </dialog>
+
+  <!-- Pet detail -->
+  <dialog id="petview-dlg" class="tall" aria-labelledby="pv-name">
+    <div class="dlg-head"><h2 id="pv-name">Pet</h2><button type="button" class="icon-btn plain" id="pv-edit" aria-label="Edit pet"><svg class="i" aria-hidden="true"><use href="#i-edit"/></svg></button><button type="button" class="icon-btn plain" data-close aria-label="Close"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+    <div class="dlg-body" id="pv-body"></div>
+  </dialog>
+
+  <!-- Record editor -->
+  <dialog id="rec-dlg" class="tall" aria-labelledby="rec-dlg-h">
+    <form method="dialog" id="rec-form" novalidate>
+      <div class="dlg-head"><h2 id="rec-dlg-h">Add a record</h2><button type="button" class="icon-btn plain" data-close aria-label="Close"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+      <div class="dlg-body">
+        <div class="fgroup" id="re-pet-g"><label class="label" for="re-pet">Pet</label><select id="re-pet" class="field"></select></div>
+        <div class="fgroup"><span class="label" id="re-type-l">Type</span><div class="seg" id="re-type" role="group" aria-labelledby="re-type-l">
+          <button type="button" data-type="vaccine">Vaccine</button><button type="button" data-type="deworm">Deworming</button><button type="button" data-type="visit">Visit</button><button type="button" data-type="med">Medication</button></div></div>
+        <div class="fgroup" id="re-preset-g"><label class="label" for="re-preset">Common <span class="opt">(pre-fill)</span></label><select id="re-preset" class="field"></select>
+          <p class="disclaimer" id="re-preset-note">Typical intervals, as general information only. Confirm with your vet: they depend on the product, age and risk.</p></div>
+        <div class="fgroup"><label class="label" for="re-name" id="re-name-l">Vaccine</label><input id="re-name" class="field" autocomplete="off" maxlength="100"><div class="ferr" id="re-name-err" hidden>Fill this in.</div></div>
+        <div class="fgroup" data-for="deworm"><label class="label" for="re-kind">Kind</label><select id="re-kind" class="field"><option value="internal">Internal (worms)</option><option value="external">External (fleas, ticks)</option><option value="both">Both</option></select></div>
+        <div class="frow fgroup">
+          <div class="fgroup"><label class="label" for="re-date" id="re-date-l">Date</label><input type="date" id="re-date" class="field" required></div>
+          <div class="fgroup" data-for="med"><label class="label" for="re-end">End date</label><input type="date" id="re-end" class="field"></div>
+          <div class="fgroup" data-for="vaccine deworm"><label class="label" for="re-next">Next due</label><input type="date" id="re-next" class="field"></div>
+        </div>
+        <div class="fgroup" data-for="vaccine deworm"><label class="label" for="re-every-n">Repeat every</label>
+          <div class="frow"><input id="re-every-n" class="field" inputmode="numeric" maxlength="3" aria-label="Number"><select id="re-every-u" class="field" aria-label="Unit"><option value="">No repeat</option><option value="day">days</option><option value="week">weeks</option><option value="month">months</option><option value="year">years</option></select></div>
+          <div class="fhint">Sets the next due date from the date given. Change the next due date if your vet wrote another.</div></div>
+        <div class="frow fgroup" data-for="vaccine">
+          <div class="fgroup"><label class="label" for="re-batch">Batch / lot</label><input id="re-batch" class="field" autocomplete="off" maxlength="60"></div>
+          <div class="fgroup"><label class="label" for="re-vet">Vet</label><input id="re-vet" class="field" autocomplete="off" maxlength="80"></div>
+        </div>
+        <div class="fgroup" data-for="visit"><label class="label" for="re-diag">Diagnosis</label><input id="re-diag" class="field" autocomplete="off" maxlength="200"></div>
+        <div class="frow fgroup" data-for="med">
+          <div class="fgroup"><label class="label" for="re-dose">Dose</label><input id="re-dose" class="field" autocomplete="off" maxlength="60" placeholder="½ tablet"></div>
+          <div class="fgroup"><label class="label" for="re-sched">Schedule</label><input id="re-sched" class="field" autocomplete="off" maxlength="60" placeholder="Every 12 h with food"></div>
+        </div>
+        <div class="fgroup" data-for="visit vaccine deworm med"><label class="label" for="re-cost">Cost <span class="opt">(optional)</span></label><div class="unit-wrap"><input id="re-cost" class="field" inputmode="decimal" autocomplete="off" maxlength="12"><span class="u">€</span></div><div class="ferr" id="re-cost-err" hidden>Use a number like 45,50.</div></div>
+        <div class="fgroup" data-for="visit vaccine med"><span class="label">Photos <span class="opt">(prescriptions, reports, vaccine stickers)</span></span>
+          <div class="thumbs" id="re-photos"></div></div>
+        <div class="fgroup"><label class="label" for="re-notes">Notes</label><textarea id="re-notes" class="field" maxlength="2000"></textarea></div>
+      </div>
+      <div class="dlg-foot"><button type="button" class="btn danger" id="re-del" hidden>Delete</button><span class="spacer"></span><button type="button" class="btn" data-close>Cancel</button><button type="submit" class="btn primary" id="re-save">Save</button></div>
+    </form>
+  </dialog>
+
+  <!-- Mark done -->
+  <dialog id="done-dlg" class="small" aria-labelledby="done-h">
+    <form method="dialog" id="done-form" novalidate>
+      <div class="dlg-head"><h2 id="done-h">Mark done<span class="sub" id="done-sub"></span></h2><button type="button" class="icon-btn plain" data-close aria-label="Close"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+      <div class="dlg-body">
+        <div class="frow">
+          <div class="fgroup"><label class="label" for="dn-date">Done on</label><input type="date" id="dn-date" class="field"></div>
+          <div class="fgroup"><label class="label" for="dn-next">Next due</label><input type="date" id="dn-next" class="field"></div>
+        </div>
+        <div class="fhint" id="dn-hint"></div>
+        <div class="fgroup"><label class="label" for="dn-product">Product / vaccine</label><input id="dn-product" class="field" autocomplete="off" maxlength="100"></div>
+        <div class="frow fgroup" id="dn-vacc">
+          <div class="fgroup"><label class="label" for="dn-batch">Batch / lot</label><input id="dn-batch" class="field" autocomplete="off" maxlength="60"></div>
+          <div class="fgroup"><label class="label" for="dn-vet">Vet</label><input id="dn-vet" class="field" autocomplete="off" maxlength="80"></div>
+        </div>
+      </div>
+      <div class="dlg-foot"><button type="button" class="btn" data-close>Cancel</button><button type="submit" class="btn primary" id="dn-save"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Save</button></div>
+    </form>
+  </dialog>
+
+  <!-- Due item actions -->
+  <dialog id="item-dlg" class="small" aria-labelledby="it-h">
+    <div class="dlg-head"><h2 id="it-h">Item<span class="sub" id="it-sub"></span></h2><button type="button" class="icon-btn plain" data-close aria-label="Close"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+    <div class="dlg-body" id="it-body"></div>
+  </dialog>
+
+  <!-- Weight -->
+  <dialog id="wt-dlg" class="small" aria-labelledby="wt-h">
+    <form method="dialog" id="wt-form" novalidate>
+      <div class="dlg-head"><h2 id="wt-h">Log weight</h2><button type="button" class="icon-btn plain" data-close aria-label="Close"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+      <div class="dlg-body"><div class="frow">
+        <div class="fgroup"><label class="label" for="wt-date">Date</label><input type="date" id="wt-date" class="field"></div>
+        <div class="fgroup"><label class="label" for="wt-kg">Weight</label><div class="unit-wrap"><input id="wt-kg" class="field" inputmode="decimal" autocomplete="off" maxlength="8"><span class="u">kg</span></div></div>
+      </div><div class="ferr" id="wt-err" hidden>Enter a weight like 12,4.</div></div>
+      <div class="dlg-foot"><button type="button" class="btn danger" id="wt-del" hidden>Delete</button><span class="spacer"></span><button type="button" class="btn" data-close>Cancel</button><button type="submit" class="btn primary" id="wt-save">Save</button></div>
+    </form>
+  </dialog>
+
+  <!-- Food -->
+  <dialog id="food-dlg" class="tall" aria-labelledby="fd-h">
+    <form method="dialog" id="food-form" novalidate>
+      <div class="dlg-head"><h2 id="fd-h">Add food</h2><button type="button" class="icon-btn plain" data-close aria-label="Close"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+      <div class="dlg-body">
+        <div class="fgroup"><label class="label" for="fd-name">Food</label><input id="fd-name" class="field" autocomplete="off" maxlength="80" placeholder="Brand and type"><div class="ferr" id="fd-name-err" hidden>Name the food.</div></div>
+        <div class="frow fgroup">
+          <div class="fgroup"><label class="label" for="fd-bag">Bag size</label><div class="unit-wrap"><input id="fd-bag" class="field" inputmode="decimal" autocomplete="off" maxlength="8"><span class="u">kg</span></div></div>
+          <div class="fgroup"><label class="label" for="fd-opened">Bag opened</label><input type="date" id="fd-opened" class="field"></div>
+        </div>
+        <div class="ferr" id="fd-bag-err" hidden>Enter the bag size, like 12 or 2,5.</div>
+        <div class="fgroup"><span class="label">Daily amount per pet</span><div id="fd-feeds"></div><div class="ferr" id="fd-feed-err" hidden>Give at least one pet a daily amount.</div></div>
+        <div class="fgroup"><label class="label" for="fd-lead">Remind me to buy</label><select id="fd-lead" class="field"><option value="0">On the day it runs out</option><option value="3">3 days before</option><option value="5">5 days before</option><option value="7">A week before</option><option value="14">Two weeks before</option></select></div>
+        <div class="fgroup"><label class="label" for="fd-notes">Notes <span class="opt">(where to buy, price)</span></label><textarea id="fd-notes" class="field" maxlength="1000"></textarea></div>
+      </div>
+      <div class="dlg-foot"><button type="button" class="btn danger" id="fd-del" hidden>Delete</button><span class="spacer"></span><button type="button" class="btn" data-close>Cancel</button><button type="submit" class="btn primary" id="fd-save">Save</button></div>
+    </form>
+  </dialog>
+
+  <!-- Import preview -->
+  <dialog id="import-dlg" class="small" aria-labelledby="im-h">
+    <div class="dlg-head"><h2 id="im-h">Import backup</h2><button type="button" class="icon-btn plain" data-close aria-label="Close"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+    <div class="dlg-body"><div id="im-body"></div>
+      <div class="seg" role="group" aria-label="How to import" id="im-mode" style="margin-top:12px"><button type="button" data-mode="merge" aria-pressed="true">Merge</button><button type="button" data-mode="replace" aria-pressed="false">Replace all</button></div>
+      <p class="fhint" id="im-mode-hint"></p></div>
+    <div class="dlg-foot"><button type="button" class="btn" data-close>Cancel</button><button type="button" class="btn primary" id="im-go">Import</button></div>
+  </dialog>
+
+  <!-- Confirm -->
+  <dialog id="confirm-dlg" class="small" aria-labelledby="cf-h">
+    <div class="dlg-head"><h2 id="cf-h">Are you sure?</h2></div>
+    <div class="dlg-body"><p id="cf-msg" style="margin:0"></p></div>
+    <div class="dlg-foot"><button type="button" class="btn" id="cf-no">Cancel</button><button type="button" class="btn primary" id="cf-yes">OK</button></div>
+  </dialog>
+
+  <!-- Photo viewer -->
+  <dialog id="photo-dlg" class="photo" aria-label="Photo"><img id="ph-img" alt=""><button type="button" class="icon-btn" data-close aria-label="Close photo"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button></dialog>
+
+  <!-- Info -->
+  <dialog id="info-dlg" class="tall" aria-labelledby="in-h">
+    <div class="dlg-head"><h2 id="in-h">Vaccines, deworming and the rules in Portugal</h2><button type="button" class="icon-btn plain" data-close aria-label="Close"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+    <div class="dlg-body prose">
+      <p class="disclaimer" style="margin:0 0 14px">General information, not veterinary advice. The vaccine and deworming presets in this app are typical intervals to pre-fill a form. Your vet decides the protocol for your pet; always use the dates in the vaccination booklet or passport.</p>
+      <h3>Mandatory in Portugal</h3>
+      <ul>
+        <li><b>Rabies vaccination for dogs</b> over 3 months old is mandatory in the whole country. Depending on the vaccine used, the booster is yearly or every 3 years; the vet records the next date in the booklet and in SIAC. Cats are not required to be vaccinated against rabies unless they travel.</li>
+        <li><b>Microchip and SIAC registration</b>: dogs must carry an electronic identification (microchip) registered in SIAC, the national pet register, which under Decree-Law 82/2019 also covers cats and ferrets. The microchip has to be in place before the rabies vaccination.</li>
+        <li>Missing the vaccine or the registration is an offence with a fine. Many municipalities run a yearly low-cost rabies and microchip campaign.</li>
+      </ul>
+      <p class="hint small">Sources (checked 9 December 2026): <a href="https://diariodarepublica.pt/dr/detalhe/despacho/3530-2025-911688700" target="_blank" rel="noopener">DGAV, Despacho n.º 3530/2025</a> (rabies vaccination of dogs); <a href="https://siac.pt/en/legislation-en" target="_blank" rel="noopener">SIAC: legislation (Decree-Law 82/2019)</a>; <a href="https://www.deco.proteste.pt/familia-consumo/animais-estimacao/dicas/vacinas-obrigatorias-recomendadas-para-caes-gatos" target="_blank" rel="noopener">DECO PROteste: mandatory and recommended vaccines</a>. Rules change: check with DGAV, your municipality or your vet.</p>
+      <h3>Typical schedules used as presets</h3>
+      <ul>
+        <li><b>Dogs:</b> rabies (yearly or 3-yearly), DHPPi + leptospirosis (yearly booster; core parts often 3-yearly after the first year), kennel cough and leishmaniasis (yearly).</li>
+        <li><b>Cats:</b> feline trivalent RCP (yearly, sometimes 3-yearly for indoor adults), FeLV (yearly if at risk).</li>
+        <li><b>Rabbits:</b> myxomatosis + RHD 1 and 2 (yearly).</li>
+        <li><b>Deworming:</b> internal every 3 months for dogs and cats; flea and tick products monthly, collars every few months (follow the label).</li>
+      </ul>
+    </div>
+  </dialog>
+
+  <script src="/sync/v1/tuna-sync.js" data-app="pet-care" defer></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
